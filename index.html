@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>AI 智能管家</title>
+    <meta name="theme-color" content="#000000">
+    <style>
+        :root { --primary: #007AFF; }
+        body { margin: 0; padding: 0; background: #000; font-family: -apple-system, system-ui, sans-serif; height: 100vh; display: flex; justify-content: center; align-items: center; }
+        #app { width: 100%; height: 100%; max-width: 450px; position: relative; overflow: hidden; background: #111; }
+        .bg-img { position: absolute; width: 100%; height: 100%; object-fit: cover; z-index: 1; filter: brightness(0.6); }
+        .content { position: relative; z-index: 10; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding: 25px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); box-sizing: border-box; background: linear-gradient(transparent 40%, rgba(0,0,0,0.9)); }
+        #display-msg { color: white; font-size: 19px; line-height: 1.6; margin-bottom: 30px; text-shadow: 0 2px 10px rgba(0,0,0,0.5); min-height: 60px; }
+        .controls { display: flex; gap: 12px; align-items: center; }
+        .btn { width: 64px; height: 64px; border-radius: 50%; border: none; background: var(--primary); color: white; font-size: 28px; cursor: pointer; box-shadow: 0 5px 20px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; }
+        .btn.active { background: #FF3B30; animation: pulse 1s infinite; }
+        #user-ipt { flex: 1; height: 50px; border-radius: 25px; border: none; padding: 0 20px; font-size: 16px; background: rgba(255,255,255,0.95); outline: none; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+<div id="app">
+    <img class="bg-img" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=1000">
+    <div class="content">
+        <div id="msg">欢迎回来，主人。</div>
+        <div class="controls">
+            <button id="mic" class="btn" onclick="startVoice()">🎤</button>
+            <input type="text" id="user-ipt" placeholder="说点什么..." onkeypress="if(event.keyCode==13) chat(this.value)">
+            <button class="btn" onclick="chat(document.getElementById('user-ipt').value)">➔</button>
+        </div>
+    </div>
+</div>
+<script>
+    const msgBox = document.getElementById('msg');
+    const micBtn = document.getElementById('mic');
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const rec = Speech ? new Speech() : null;
+    if(rec) {
+        rec.lang = 'zh-CN';
+        rec.onresult = (e) => chat(e.results[0][0].transcript);
+        rec.onend = () => micBtn.classList.remove('active');
+    }
+    async function chat(val) {
+        if(!val) return;
+        document.getElementById('user-ipt').value = "";
+        msgBox.innerText = "思考中...";
+        try {
+            // 在 HTTPS 环境下，此 fetch 请求将不再被拦截
+            const res = await fetch(`https://api.pearktrue.cn/api/gpt/general.php?text=${encodeURIComponent(val)}`);
+            const data = await res.json();
+            const reply = data.content || "脑网络繁忙，请再说一次。";
+            msgBox.innerText = reply;
+            const u = new SpeechSynthesisUtterance(reply);
+            u.lang = 'zh-CN';
+            window.speechSynthesis.speak(u);
+        } catch (e) {
+            msgBox.innerText = "连接故障，请检查您的网络。";
+        }
+    }
+    function startVoice() {
+        if(!rec) return alert("当前环境不支持语音");
+        micBtn.classList.add('active');
+        rec.start();
+    }
+</script>
+</body>
+</html>
